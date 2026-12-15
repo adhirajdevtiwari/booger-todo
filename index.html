@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffd6a5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Booger &amp; Todo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='55' r='38' fill='%237ec850'/%3E%3Ccircle cx='38' cy='48' r='10' fill='%23fff'/%3E%3Ccircle cx='62' cy='48' r='10' fill='%23fff'/%3E%3Ccircle cx='40' cy='50' r='5' fill='%23222'/%3E%3Ccircle cx='64' cy='50' r='5' fill='%23222'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#2b1a3d;
+    --cream:#fff6e8;
+    --pop:#ff6b6b;
+    --pop-dark:#e14b4b;
+    --mint:#5ec9a6;
+    --sky:#8ecae6;
+    --shadow:0 6px 0 rgba(43,26,61,.22);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#ffd6a5}
+  body{
+    font-family:ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,-apple-system,sans-serif;
+    color:var(--ink);touch-action:none;overscroll-behavior:none;
+    -webkit-user-select:none;user-select:none;
+  }
+  #app{position:fixed;inset:0;height:100dvh;width:100vw}
+  canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+  /* ---------- join screen ---------- */
+  #join{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
+    background:radial-gradient(120% 80% at 50% 0%, #ffe9b8 0%, #ffd6a5 45%, #ffb3c1 100%);
+    overflow-y:auto;z-index:40;
+  }
+  #join.hidden{display:none}
+  .logo{display:flex;align-items:center;gap:10px;font-size:clamp(26px,8vw,38px);font-weight:900;letter-spacing:-.5px;line-height:1}
+  .logo .amp{color:var(--pop);font-size:.8em}
+  .tag{margin:0;font-size:14px;opacity:.7;text-align:center;max-width:30ch}
+  .card{
+    width:100%;max-width:380px;background:rgba(255,255,255,.82);border:3px solid rgba(43,26,61,.9);
+    border-radius:22px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px;
+  }
+  .label{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.55}
+  input[type=text]{
+    width:100%;font:inherit;font-size:16px;font-weight:700;color:var(--ink);
+    background:#fff;border:3px solid rgba(43,26,61,.85);border-radius:14px;padding:11px 13px;outline:none;
+  }
+  input[type=text]:focus{border-color:var(--pop);box-shadow:0 0 0 4px rgba(255,107,107,.2)}
+  .chars{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .char{
+    display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 8px;
+    background:#fff;border:3px solid rgba(43,26,61,.35);border-radius:16px;cursor:pointer;
+    font:inherit;font-weight:800;font-size:13px;color:var(--ink);transition:transform .12s ease, border-color .12s ease, background .12s;
+  }
+  .char:active{transform:scale(.97)}
+  .char.on{border-color:var(--ink);background:#fffdf5;box-shadow:0 4px 0 rgba(43,26,61,.18)}
+  .char svg{width:52px;height:52px;display:block}
+  .row{display:flex;gap:10px}
+  .btn{
+    flex:1;font:inherit;font-size:16px;font-weight:900;padding:13px 12px;border-radius:16px;cursor:pointer;
+    border:3px solid var(--ink);background:var(--pop);color:#fff;box-shadow:0 5px 0 var(--pop-dark);
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--pop-dark)}
+  .btn.alt{background:var(--mint);box-shadow:0 5px 0 #3fa385;color:#093c2c}
+  .btn.alt:active{box-shadow:0 2px 0 #3fa385}
+  .divider{display:flex;align-items:center;gap:10px;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.38}
+  .divider::before,.divider::after{content:"";flex:1;height:2px;background:currentColor;border-radius:2px;opacity:.5}
+  .code-row{display:flex;gap:8px;align-items:stretch}
+  .code-row input{text-align:center;letter-spacing:.35em;text-transform:uppercase;font-size:22px;padding:8px 4px 8px 14px;flex:1}
+  .status{font-size:12.5px;font-weight:700;min-height:16px;text-align:center;opacity:.75;line-height:1.35}
+  .status.err{color:#c0392b;opacity:1}
+  .status.ok{color:#1d7a5f;opacity:1}
+  .foot{font-size:11px;opacity:.5;text-align:center;max-width:34ch;line-height:1.5}
+
+  /* ---------- hud ---------- */
+  #hud{position:absolute;inset:0;pointer-events:none;z-index:20}
+  #hud.hidden{display:none}
+  .pill{
+    position:absolute;pointer-events:auto;display:flex;align-items:center;gap:7px;
+    background:rgba(43,26,61,.62);color:#fff;backdrop-filter:blur(8px);
+    border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800;letter-spacing:.06em;
+    top:calc(10px + env(safe-area-inset-top));left:10px;max-width:62vw;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:#ffd166;flex:none;box-shadow:0 0 0 3px rgba(255,209,102,.25)}
+  .dot.on{background:#6ee7a8;box-shadow:0 0 0 3px rgba(110,231,168,.25)}
+  #roomPill .code{letter-spacing:.18em}
+  #copyBtn{
+    position:absolute;pointer-events:auto;top:calc(10px + env(safe-area-inset-top));right:10px;
+    background:rgba(255,255,255,.9);border:2px solid rgba(43,26,61,.8);color:var(--ink);
+    border-radius:999px;padding:7px 12px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;
+    box-shadow:0 3px 0 rgba(43,26,61,.18);
+  }
+  #copyBtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(43,26,61,.18)}
+
+  #chatLog{
+    position:absolute;right:10px;bottom:calc(64px + env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;align-items:flex-end;gap:5px;max-width:74vw;
+  }
+  .msg{
+    background:rgba(43,26,61,.6);backdrop-filter:blur(8px);color:#fff;font-size:13px;font-weight:600;
+    padding:6px 11px;border-radius:14px;max-width:100%;word-break:break-word;line-height:1.35;
+    animation:pop .18s ease-out;
+  }
+  .msg b{font-weight:900;color:#ffd166;margin-right:5px}
+  .msg.mine{background:rgba(255,107,107,.82)}
+  @keyframes pop{from{transform:translateY(6px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+  #chatBar{
+    position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));left:auto;
+    display:flex;gap:6px;pointer-events:auto;width:min(64vw,300px);
+  }
+  #chatInput{
+    flex:1;min-width:0;font:inherit;font-size:15px;font-weight:600;color:var(--ink);
+    background:rgba(255,255,255,.94);border:2px solid rgba(43,26,61,.8);border-radius:999px;
+    padding:10px 14px;outline:none;
+  }
+  #chatInput::placeholder{color:rgba(43,26,61,.4)}
+  #sendBtn{
+    flex:none;width:44px;height:44px;border-radius:50%;border:2px solid rgba(43,26,61,.85);
+    background:var(--pop);color:#fff;font-size:17px;font-weight:900;cursor:pointer;line-height:1;
+    box-shadow:0 3px 0 var(--pop-dark);
+  }
+  #sendBtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--pop-dark)}
+
+  #joy{
+    position:absolute;width:124px;height:124px;border-radius:50%;left:0;top:0;
+    border:3px solid rgba(255,255,255,.55);background:rgba(43,26,61,.16);
+    transform:translate(-999px,-999px);pointer-events:none;
+    transition:opacity .15s;opacity:0;
+  }
+  #joy.on{opacity:1}
+  #knob{
+    position:absolute;width:56px;height:56px;border-radius:50%;left:50%;top:50%;
+    margin:-28px 0 0 -28px;background:rgba(255,255,255,.85);
+    border:3px solid rgba(43,26,61,.5);box-shadow:0 4px 10px rgba(0,0,0,.18);
+  }
+
+  #caption{
+    position:absolute;left:50%;transform:translate(-50%,-10px);top:calc(54px + env(safe-area-inset-top));
+    width:min(88vw,420px);background:rgba(255,246,232,.95);border:3px solid rgba(43,26,61,.9);
+    border-radius:18px;padding:12px 14px;box-shadow:0 8px 0 rgba(43,26,61,.18);
+    opacity:0;transition:opacity .18s ease, transform .18s ease;pointer-events:none;
+  }
+  #caption.on{opacity:1;transform:translate(-50%,0)}
+  #caption h3{margin:0 0 2px;font-size:16px;font-weight:900;letter-spacing:-.2px}
+  #caption .med{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.45;margin-bottom:6px}
+  #caption p{margin:0;font-size:13px;line-height:1.45;opacity:.85}
+
+  #hint{
+    position:absolute;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));
+    background:rgba(43,26,61,.55);color:#fff;font-size:12px;font-weight:700;padding:8px 14px;border-radius:999px;
+    opacity:1;transition:opacity .8s;pointer-events:none;text-align:center;max-width:88vw;line-height:1.4;
+  }
+  #hint.fade{opacity:0}
+  #fatal{
+    position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    background:#2b1a3d;color:#fff;padding:24px;text-align:center;z-index:90;font-size:14px;line-height:1.5;
+  }
+  #fatal.on{display:flex}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="pill" id="roomPill"><span class="dot" id="dot"></span><span id="roomText">room ----</span></div>
+    <button id="copyBtn" type="button">copy link</button>
+    <div id="chatLog"></div>
+    <div id="chatBar">
+      <input id="chatInput" type="text" maxlength="120" placeholder="say something…" enterkeyhint="send" autocomplete="off" autocorrect="off" spellcheck="false">
+      <button id="sendBtn" type="button" aria-label="send">↑</button>
+    </div>
+    <div id="joy"><div id="knob"></div></div>
+    <div id="caption"><h3></h3><div class="med"></div><p></p></div>
+    <div id="hint"></div>
+  </div>
+
+  <div id="join">
+    <div class="logo">Booger <span class="amp">&amp;</span> Todo</div>
+    <p class="tag">A tiny 3D world for two. Walk around, talk, wander into the museum.</p>
+
+    <div class="card">
+      <div>
+        <div class="label">your name</div>
+        <input id="nameInput" type="text" maxlength="14" placeholder="your name" autocomplete="off" autocorrect="off" spellcheck="false">
+      </div>
+      <div>
+        <div class="label">pick a body</div>
+        <div class="chars">
+          <button class="char on" id="pickBooger" type="button" data-char="booger">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="56" r="34" fill="#7ec850"/>
+              <circle cx="34" cy="40" r="9" fill="#6bb843"/><circle cx="66" cy="46" r="7" fill="#6bb843"/>
+              <circle cx="40" cy="50" r="9" fill="#fff"/><circle cx="62" cy="50" r="11" fill="#fff"/>
+              <circle cx="41" cy="52" r="4.5" fill="#221"/><circle cx="63" cy="53" r="5.5" fill="#221"/>
+              <path d="M38 68 Q50 78 64 67" stroke="#2b1a3d" stroke-width="4" fill="none" stroke-linecap="round"/>
+              <ellipse cx="34" cy="88" rx="11" ry="5" fill="#5aa53a"/><ellipse cx="66" cy="88" rx="11" ry="5" fill="#5aa53a"/>
+            </svg>
+            Booger
+          </button>
+          <button class="char" id="pickTodo" type="button" data-char="todo">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <rect x="26" y="30" width="48" height="58" rx="6" fill="#fdf6e3" stroke="#2b1a3d" stroke-width="3"/>
+              <rect x="33" y="40" width="12" height="12" rx="2" fill="none" stroke="#8ecae6" stroke-width="3"/>
+              <path d="M35 46 l4 4 6-8" stroke="#2b1a3d" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <rect x="50" y="43" width="17" height="3.5" rx="1.7" fill="#c9bda6"/>
+              <rect x="33" y="58" width="9" height="9" rx="2" fill="none" stroke="#c9bda6" stroke-width="3"/>
+              <rect x="47" y="60" width="20" height="3.5" rx="1.7" fill="#c9bda6"/>
+              <rect x="33" y="73" width="9" height="9" rx="2" fill="none" stroke="#c9bda6" stroke-width="3"/>
+              <rect x="47" y="75" width="14" height="3.5" rx="1.7" fill="#c9bda6"/>
+              <circle cx="36" cy="27" r="5" fill="#2b1a3d"/><circle cx="64" cy="27" r="5" fill="#2b1a3d"/>
+            </svg>
+            Todo
+          </button>
+        </div>
+      </div>
+
+      <div id="hostBox">
+        <button class="btn" id="createBtn" type="button">Create a room</button>
+      </div>
+
+      <div class="divider"><span>or join with a code</span></div>
+
+      <div id="joinBox">
+        <div class="label">room code</div>
+        <div class="code-row">
+          <input id="codeInput" type="text" maxlength="4" placeholder="CODE" autocomplete="off" autocorrect="off" spellcheck="false">
+          <button class="btn alt" id="joinBtn" type="button" style="flex:0 0 40%">Join</button>
+        </div>
+      </div>
+
+      <div class="status" id="joinStatus"></div>
+    </div>
+
+    <p class="foot">One of you taps Create a room, then sends the link. Two phones, no install, no accounts.</p>
+  </div>
+
+  <div id="fatal"><div id="fatalMsg">Something went wrong.</div></div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
